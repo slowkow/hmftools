@@ -4,6 +4,9 @@ The coordinate sort of oncoanalyser's DNA alignment step, in Rust: what `bwa-mem
 --sam-input -f bam -l 0 | sambamba sort` does, as `bwa-mem3 mem --bam=0 ... | bamsort-rs --out lane.bam`, writing the
 sorted BAM and its index (`lane.bam.bai`).
 
+In oncoanalyser: the fork's `rust_bamsort` profile (part of `rust_ports`), in the alignment image
+`rust-docker/align.Dockerfile` (bwa-mem3 0.18.0 and a static bamsort-rs).
+
 ## Use
 
 ```
