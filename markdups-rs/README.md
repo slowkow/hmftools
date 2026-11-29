@@ -57,7 +57,9 @@ Not GATK's: `--threads N`; `-java_compat`, `-java_compat_except ids` (also with 
 `--SORTED_INPUT_NAME` (the name recorded as `--INPUT` in the @PG and metrics command line, the sorted BAM the
 two-step pipeline would have read), `--SAMTOOLS_SORT_COMMAND_LINE` (adds samtools' @PG line with this CL, as
 `samtools sort` would; without it there is none), `--SAMTOOLS_VERSION` (1.21), `--SORT_MEMORY_MB` (records held
-before a sorted run is written to TMP_DIR; default 2048).
+before a sorted run is written to TMP_DIR; default 2048). Without `--SORTED_INPUT_NAME` the recorded command line
+is what ran: `SortAndMarkDuplicates --INPUT <the unsorted BAM> ...` (oncoanalyser's fork runs it so); with it,
+the two-step pipeline's `MarkDuplicates --INPUT <sorted BAM> ...`, for comparisons with samtools sort + GATK.
 
 Input: BAM (BGZF; STAR's uncompressed `--outBAMcompression 0` BAM included). SAM and CRAM are refused.
 

@@ -112,6 +112,11 @@ fn prep_groups_and_missing_reads() {
         .map(|(n, f)| (n.to_string(), *f))
         .collect();
         assert_eq!(got, expected, "threads {threads}");
+        // the index written beside the telbam answers a region query
+        let mut r = bam::IndexedReader::from_path(&telbam).expect("the telbam's .bai");
+        r.fetch(("chr2", 0, 1_000_000)).unwrap();
+        let on_chr2: Vec<String> = r.records().map(|x| String::from_utf8_lossy(x.unwrap().qname()).to_string()).collect();
+        assert!(!on_chr2.is_empty() && on_chr2.iter().all(|n| ["lone", "sec", "split", "late"].contains(&n.as_str())), "threads {threads}: {on_chr2:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

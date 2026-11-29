@@ -196,6 +196,12 @@ fn run() -> Result<()> {
     let mut cfg = config(&parsed, threads)?;
     cfg.inputs = real_inputs;
     if one_step {
+        // Without --SORTED_INPUT_NAME the @PG and metrics command line records what ran: this tool and the
+        // unsorted input it read. With it, the caller asks for the two-step pipeline's record (MarkDuplicates on
+        // the sorted BAM samtools would have written), as the comparisons with samtools sort + GATK use.
+        if sort_opts.sorted_input_name.is_none() {
+            cfg.command_line = one_step_command_line(&cfg.command_line);
+        }
         return run_one_step(&cfg, &parsed, &sort_opts);
     }
     let start = std::time::Instant::now();
@@ -222,6 +228,14 @@ struct SortOptions {
     samtools_command_line: Option<String>,
     samtools_version: Option<String>,
     memory_mb: Option<usize>,
+}
+
+/// The recorded command line of the one-step mode: Picard's form with this tool's name in place of MarkDuplicates.
+fn one_step_command_line(markdups_command_line: &str) -> String {
+    match markdups_command_line.strip_prefix("MarkDuplicates") {
+        Some(rest) => format!("SortAndMarkDuplicates{rest}"),
+        None => markdups_command_line.to_string(),
+    }
 }
 
 /// The options of SortAndMarkDuplicates that are not MarkDuplicates'.
@@ -276,5 +290,19 @@ fn main() {
     if let Err(e) = run() {
         eprintln!("ERROR markdups-rs: {e:#}");
         std::process::exit(2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::one_step_command_line;
+
+    #[test]
+    fn one_step_records_its_own_name() {
+        assert_eq!(
+            one_step_command_line("MarkDuplicates --INPUT Aligned.out.bam --OUTPUT x.md.bam"),
+            "SortAndMarkDuplicates --INPUT Aligned.out.bam --OUTPUT x.md.bam"
+        );
+        assert_eq!(one_step_command_line("other"), "other");
     }
 }

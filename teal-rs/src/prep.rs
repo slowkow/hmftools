@@ -731,7 +731,18 @@ fn finish(w: &mut RecordWriter, header: bam::Header, coordinate_sorted: bool, pa
         bail!("queryname-sorted input is not supported");
     }
     write_bam(params.telbam_file, &header, &out, params.threads)?;
+    if coordinate_sorted {
+        write_bam_index(params.telbam_file, params.threads)?;
+    }
     crate::info!("wrote {} read groups, complete({}), incomplete({num_incomplete})", w.num_completed as usize + num_incomplete, w.num_completed);
+    Ok(())
+}
+
+/// Not Java's: the telbam's BAI index, `<telbam>.bai`, as `samtools index` writes it (htslib's sam_index_build), so
+/// that the pipeline needs no samtools after TEAL. Only for a coordinate-sorted telbam, which is the only kind
+/// samtools can index; Java TEAL writes no index, so this is an extra file in either mode.
+pub fn write_bam_index(path: &str, threads: i32) -> Result<()> {
+    bam::index::build(path, None, bam::index::Type::Bai, threads.max(1) as u32).with_context(|| format!("indexing {path}"))?;
     Ok(())
 }
 

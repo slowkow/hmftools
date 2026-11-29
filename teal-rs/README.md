@@ -53,6 +53,12 @@ become htslib records. The telomeric test works on the packed 4-bit sequence (SI
 CRAM goes through htslib. The telbam is sorted as htsjdk's writer sorts it (SAMRecordCoordinateComparator,
 stable) and written with the input header.
 
+Not Java's: beside a coordinate-sorted telbam the port writes its index, `<id>.teal.telbam.bam.bai`, with
+htslib's `sam_index_build`, which is what `samtools index` runs (51 indexes of the regression cases are
+byte-identical to samtools 1.23's). oncoanalyser ran `samtools index` after Java TEAL; the fork's TEAL_PREP
+skips it when the index is there, so no step of the Rust ports runs samtools. The index is written in both
+modes; it is an extra file, and changes none of Java's.
+
 The break end analysis aligns soft clips and mates to a telomere template (hmf-common's Smith-Waterman
 LocalSequenceAligner, its tie rules kept); results are cached per read, and only read groups with a read
 within 500 bases of a break end are looked at.
