@@ -204,3 +204,25 @@ the same sorted BAM:
 
 The time is mostly the two passes' single-threaded record handling (the estimate above); the memory is one
 reference's ends, as estimated.
+
+### The one-step mode on the whole sample (Google Batch, 2026-11-29)
+
+The same tumour RNA, fork profile `rust_ports` with `--rna_sort_markdups_one_step` (its default), Java mode, image
+`c10e574917`: SORT_MARKDUPLICATES ran `markdups-rs SortAndMarkDuplicates --SORT_MEMORY_MB 36864 --threads 16` on
+STAR's cached unsorted BAM (61 GB, uncompressed as STAR writes it), on n2-standard-16 with 60 GB requested.
+
+| | samtools sort, then MarkDuplicates (two tasks) | SortAndMarkDuplicates (one task) |
+|---|---|---|
+| machines | n2-standard-64 for the sort (the alignment selector), n2-standard-16 | n2-standard-16 |
+| time | 7 min 31 s + 4 min 45 s | 12 min 9 s: sort 410 s, pass 1 158 s, pass 2 160 s |
+| peak memory | 53.2 GB (samtools, 64 threads) and 1.7 GB | 36.6 GB (36 GB of records held, one run at level 1 on disk) |
+| written | 12.3 GB sorted BAM, then the md.bam | the md.bam |
+
+- Records: `samtools view` of the one-step md.bam and the two-step md.bam (both markdups-rs, Java mode) have the same
+  MD5; the headers are the same without their @PG lines (no samtools line; MarkDuplicates' CL starts
+  `SortAndMarkDuplicates --INPUT Aligned.out.bam`, as the mode records what ran unless `--SORTED_INPUT_NAME` is given).
+- Downstream: ISOFOX, CIDER, CUPPA and BamTools byte-identical to the two-step run's, apart from `cider.bam`'s @PG lines
+  and BamTools' `partition_stats` (process times and row order).
+- The sort phase reads STAR's BAM through the bucket mount at about 150 MB/s, the rate samtools sort read the same file
+  at; that, not the sort, sets its 410 s. Reading with several handles at once (teal-rs's read-ahead) or a compressed
+  STAR BAM would shorten it. The two passes are as on the sorted BAM (single-threaded record handling).

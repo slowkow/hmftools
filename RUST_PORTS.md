@@ -310,12 +310,12 @@ the original, and we can adapt it.
 | Program | What it does in our runs | Cost seen | Plan |
 |---|---|---|---|
 | bwa-mem3 | DNA alignment | most of a run's CPU time | stays |
-| sambamba view and sort | sorts bwa-mem3's output for REDUX | inside the alignment tasks, not measured on its own | stays for now; measure it, then consider a sort in Rust |
+| sambamba view and sort | sorts bwa-mem3's output for REDUX | measured 2026-11-29 on a public HG008 lane: 680 s of the task's 680 against 324 s for bwa-mem3 alone (view parses SAM on one core and holds bwa-mem3 back; the sort's merge adds 2 min) | `bamsort-rs` (2026-11-29): `bwa-mem3 --bam=0 \| bamsort-rs` took 392 s on the same VM, the same records (equal records in input order), 1,390 CPU s and 18.5 GB against 3,549 and 42 GB; not yet wired into the pipeline (`bamsort-rs/REPORT.md`) |
 | STAR 2.7.3a | RNA alignment | 14 min on 64 vCPUs for a 74 M read-pair tumor RNA | stays. Hartwig's newer RNA route (bwa-mem3, TARS, REDUX) would replace it once TARS's resources are published |
-| samtools sort | sorts STAR's output | 7.5 min using 2.6 cores | to be folded into the duplicate marking below |
+| samtools sort | sorts STAR's output | 7.5 min using 2.6 cores | folded into the duplicate marking (`markdups-rs SortAndMarkDuplicates`, the fork's default under `rust_ports` since 2026-11-29) |
 | GATK MarkDuplicates (Picard) | marks duplicate RNA reads before ISOFOX | 15.3 min using 1.8 cores of 64, 59 GB peak (its heap is set to 80% of the task's memory) | ported: `markdups-rs` (below) |
-| samtools index; `samtools --version`, `sambamba --version` | TEAL's prep indexes its output BAMs; version lines in `versions.yml` | seconds | teal-rs to write the index itself; then the Rust image needs neither program |
-| VIRUSBreakend (GRIDSS 2.13.2 with kraken2) | viral presence and integration | 1.9 CPU hours, 5.9 GB | Hartwig's Viridian replaces it and Virus Interpreter. Port Viridian when oncoanalyser adopts it. It calls BWA through JNI, and esvee-rs already vendors BWA |
+| samtools index; `samtools --version`, `sambamba --version` | TEAL's prep indexes its output BAMs; version lines in `versions.yml`; REDUX and ESVEE get their paths as `-bamtool` | seconds | teal-rs writes the index itself (2026-11-29, byte-identical to samtools'), so no Rust step runs either program; the image keeps both only because the REDUX and ESVEE modules pass `$(which samtools)` and `$(which sambamba)` |
+| VIRUSBreakend (GRIDSS 2.13.2 with kraken2) | viral presence and integration | 1.9 CPU hours, 5.9 GB | Hartwig's Viridian replaces it and Virus Interpreter; nf-core/oncoanalyser's dev-3.1.0 adopted it on 2026-11-25 (viridian 1.0-beta.1), but its reference data (`misc/viridian/`: virus genomes and groups) is not yet published. Studied 2026-11-28: 4,054 lines of Java, BWA (through JNI, alignment only) its one native dependency, about CIDER's size to port; hmf-common-rs's `bwa` feature and the SV, PURPLE and metrics readers cover the inputs. Port when the resources are published |
 | MultiQC | summary report | minutes | stays (its own container; optional) |
 | gpgr's LINX report (R) | LINX HTML report | minutes | optional; not planned |
 | fastp | not run in our runs (no UMIs) | none | if UMIs are needed, moving the UMI into the read name is small enough to write in Rust |

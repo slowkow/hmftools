@@ -127,6 +127,10 @@ first HG008 run on the same inputs.
   CPU and 1.5 GB.
 - **Reading on Batch:** the read-ahead (several handles, in file order) took the prep from 15.5 to 7.5
   minutes at 420% CPU, against Java's 13.8 (HG008 rerun, 2026-11-27).
+- **The telbam index** (2026-11-29, image c10e574917, HG008 rerun 18): the port writes `<id>.teal.telbam.bam.bai`
+  with htslib's `sam_index_build`, and the fork's TEAL_PREP skips `samtools index` when it is there. Both indexes are
+  byte-identical to those samtools made in rerun 17b, as are the telbams, tellength and breakend files; the prep took
+  8 min 26 s and 1.5 GB.
 - **Time:** TealPipelineApp took 7.4 s and 0.4 GB against Java's 35 s and 2.3 GB. The prep took 15.5
   minutes at 165% CPU and 1.1 GB, against Java's 13.8 minutes at 1112% CPU and 8.6 GB (n2-highmem-16,
   BAMs through gcsfuse). The port reads the two BAMs one after the other, each as one stream, and one

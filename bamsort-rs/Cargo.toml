@@ -1,0 +1,20 @@
+[package]
+name = "bamsort-rs"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Coordinate sort of an aligner's BAM stream, with its index: what sambamba sort does in oncoanalyser's alignment step"
+
+[dependencies]
+anyhow = "1.0.104"
+# the deflate library rust-htslib links: BGZF blocks are inflated and deflated through it directly
+libdeflate-sys = "1.26.1"
+mimalloc = { version = "0.1.52", default-features = false, optional = true }
+
+[features]
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc"]
+
+[profile.release]
+panic = "abort"
+debug = 1
