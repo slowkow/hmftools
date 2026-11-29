@@ -74,6 +74,9 @@ The commit whose Java `-java_compat` reproduces. A port not listed still tracks 
 6. **Pipeline comparisons.** The Java images oncoanalyser runs are pre-releases, some from side branches. A
    comparison inside the pipeline is only exact when the image and the port's tracked commit agree; where
    they do not, the comparison is made with a jar built at the tracked commit.
+7. **Reporting upstream.** Nothing is filed with Hartwig (or Picard) for now. What we would report is kept in
+   "Notes for upstream" at the end of this file as we go, each with the finding that holds the evidence, so it can
+   be filed later as it stands.
 
 ## Upstream changes since the start
 
@@ -121,3 +124,28 @@ REDUX itself has not changed upstream since `a224a2cd8e`.
 | `purple-v4.5-beta.6` | `2ed3ac0401` | `AUS522-purple-minors` | TMB-high threshold 10 to 13 (settable as `tmb_high_threshold`); tumor-only TMB from all variants; hotspot SVs in tumor-only mode; one QC warning skipped in targeted mode | waits for master. Reviewed ahead: `c5396458be` the option yes, the default of 13 held (no rationale given; the branch README still says 10; no effect on our cases); `8f895807a6` (no copy-number-noise warning for panels) yes; `e2588c9fee` (tumor-only TMB with the panel rules) held: it drops indels from tumor-only TMB though tumor/normal TMB counts them, about -40% on our tumor-only case, and removes `-target_coding_factor`; its int-division fix is right on its own; `2ed3ac0401` (hotspot SVs in the somatic-only fit) yes |
 | `orange-v5.1-beta.3` | `24642c2e1e` | `AUS482-orange-minors` | RNA sample id in the JSON; signatures in the JSON limited to the existing thresholds; unused SAGE germline option removed | waits for master |
 | `esvee-v2.1-beta.4` | `261e6f9f98` | (deleted) | the same fix as `76f6774e65` | covered |
+
+## Notes for upstream (not filed)
+
+Kept as we go (2026-11-28 on); none is filed yet. Each points to the finding with the evidence and examples. The
+ports' other findings (each REPORT.md) are Java faults corrected by default; these are the ones that are questions
+for the authors, or faults in code new since our start commits.
+
+| Program | Note | Evidence |
+|---|---|---|
+| SAGE | `realignedReadIndexPosition` (`de50386378`) moves the core end back by the whole insert length whenever the read context's CIGAR ends in a soft clip; right only when the insert itself was soft-clipped | sage-rs S57 (three kinds of context, public SBX examples) |
+| SAGE | the README documents a fixed penalty of 12 and a `base_qual_fixed_penalty` option the code never had | sage-rs S58 |
+| SAGE | the candidate stage still has no reference genome, so reads without an NM tag fail there (spliced RNA reads) | sage-rs S54 |
+| SAGE | minor: a second append keeps the first one's `##sageAppendVersion`; the input version is read as a number | sage-rs S59, S60 |
+| PURPLE | the new biallelic model's variant copy number adjustment ignores read depth (the same up to 23 log units at 5 reads as at 500) | purple-rs PU11 |
+| PURPLE | the README still describes the old biallelic model | UPSTREAM.md `bc9b187516` |
+| PURPLE | the TMB-high threshold 10 to 13 (`purple-v4.5-beta.6`) comes with no rationale, and that branch's README still says 10; tumor-only TMB drops indels there (`e2588c9fee`) | UPSTREAM.md, side branches |
+| LINX | the 1 Mb enhancer window (`7a4490caa6`) is applied to every gene near the breakend, so unrelated genes are annotated and FGFR1/2/3 can report partners up to 1 Mb away | linx-rs LX6 |
+| LINX | the BCL11B enhancer range is mostly gene desert, where T-ALL breakpoints fall, but an enhancer fusion needs an annotated gene at the breakend, so BCL11B-TLX3 junctions in the desert give no fusion | linx-rs REPORT (synthetic `ig_desert`) |
+| LINX | the 3' ranges of promiscuous enhancer targets (TERT, C19MC) count as enhancer regions, so regular fusions with a breakend there are never formed | linx-rs REPORT (open point; not investigated further) |
+| PAVE | the MET exon 14 special splice region (`4adc014589`) leaves base -9 in neither region, and its indel flank handling differs from the standard region's | pave-rs PA10 |
+| qsee | the report is written as `page_1`/`page_2` PNGs (`883ab11bba`) while ORANGE embeds `.qsee.vis.report.png`, so ORANGE has no qsee page | qsee-rs QS17 |
+| qsee | the cohort percentiles file has none of the stranded BQR feature names (`883ab11bba`): 880 "Missing cohort percentiles" warnings per pair | qsee-rs REPORT |
+| qsee | the default thresholds assume about 100x tumors with no depth setting; ~30x tumors fail the coverage checks by design | oncoanalyser fork `assets/qsee/README.md` |
+| Picard | MarkDuplicates: optical duplicate coordinates wrap at 32,767 (patterned flowcells), and MD2-MD7 | markdups-rs MD1-MD7 |
+
