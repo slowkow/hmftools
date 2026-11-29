@@ -35,6 +35,18 @@ runs every crate's unit tests on Linux and fails if one fails; the first Linux b
 that macOS hid (rust-htslib's `fetch_seq` freeing htslib's buffer with the Rust allocator), now fixed.
 For AWS, build the same Dockerfile and push it to ECR.
 
+**The alignment image** (`align.Dockerfile`), for the DNA alignment step of oncoanalyser's bamsort-rs route
+(`--bwamem3_sorter bamsort-rs`, profile `rust_bamsort`): bwa-mem3 from its biocontainer (bioconda's build) and
+`bamsort-rs`, linked statically, in place of the sambamba pair. It is a separate image so that a new build of the
+ports does not change the alignment task (and its cache):
+
+```bash
+rust-docker/cloud-build-align.sh <region>-docker.pkg.dev/<project>/<repository>/hmftools-rust-align
+```
+
+The tag defaults to the bwa-mem3 version and the commit id (`0.18.0-<commit>`); `BWA_MEM3=<biocontainers tag>`
+picks another bwa-mem3 build.
+
 ## Contents
 
 | Command | What it is |

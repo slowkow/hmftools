@@ -1,0 +1,5 @@
+# Only bamsort-rs goes into the build context of the alignment image.
+*
+!bamsort-rs/Cargo.toml
+!bamsort-rs/Cargo.lock
+!bamsort-rs/src
