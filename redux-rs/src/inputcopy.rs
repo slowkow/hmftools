@@ -113,6 +113,12 @@ pub fn copy_inputs(bams: &[String], dir: &str, threads: usize) -> Result<(Vec<St
     if let Some(e) = error.into_inner().unwrap() {
         return Err(e);
     }
+    // the sources' modification times: copied in parallel, an index can end before its BAM, and htslib warns at
+    // every index load when the index is the older file
+    for (s, d) in &pairs {
+        let t = std::fs::metadata(s)?.modified()?;
+        std::fs::OpenOptions::new().write(true).open(d)?.set_modified(t)?;
+    }
     let secs = start.elapsed().as_secs_f64();
     crate::info!(
         "copied {} input files ({:.1} GB) to {dir} in {:.1} s ({:.0} MB/s)",
