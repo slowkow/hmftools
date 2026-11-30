@@ -1,0 +1,10 @@
+# Only hmf-common-rs and markdups-rs go into the build context of the RNA alignment image.
+*
+!hmf-common-rs/Cargo.toml
+!hmf-common-rs/Cargo.lock
+!hmf-common-rs/build.rs
+!hmf-common-rs/src
+!hmf-common-rs/resources
+!markdups-rs/Cargo.toml
+!markdups-rs/Cargo.lock
+!markdups-rs/src

@@ -188,8 +188,12 @@ fn run() -> Result<()> {
         if real_inputs.len() != 1 {
             bail!("SortAndMarkDuplicates takes one --INPUT (the unsorted BAM)");
         }
-        // the command line recorded as that of MarkDuplicates on the sorted BAM samtools would have written
-        if let Some(name) = &sort_opts.sorted_input_name {
+        if sort_opts.sorted_input_name.is_some() && sort_opts.input_name.is_some() {
+            bail!("--SORTED_INPUT_NAME and --INPUT_NAME are alternatives");
+        }
+        // the command line recorded as that of MarkDuplicates on the sorted BAM samtools would have written, or (for
+        // an input read from a pipe) this tool's with the name the input would have had as a file
+        if let Some(name) = sort_opts.sorted_input_name.as_ref().or(sort_opts.input_name.as_ref()) {
             parsed.given[args::index_of("INPUT")] = Some(args::Value::List(vec![name.clone()]));
         }
     }
@@ -225,6 +229,10 @@ fn run() -> Result<()> {
 #[derive(Default)]
 struct SortOptions {
     sorted_input_name: Option<String>,
+    /// the input's name in the recorded command line, when --INPUT is a pipe (`STAR ... --outStd BAM_Unsorted |
+    /// markdups-rs SortAndMarkDuplicates --INPUT /dev/stdin --INPUT_NAME Aligned.out.bam`): the output is then the
+    /// same as from the file
+    input_name: Option<String>,
     samtools_command_line: Option<String>,
     samtools_version: Option<String>,
     memory_mb: Option<usize>,
@@ -246,6 +254,7 @@ fn take_sort_options(argv: &[String]) -> Result<(Vec<String>, SortOptions)> {
     while i < argv.len() {
         let slot = match argv[i].as_str() {
             "--SORTED_INPUT_NAME" => Some(&mut o.sorted_input_name),
+            "--INPUT_NAME" => Some(&mut o.input_name),
             "--SAMTOOLS_SORT_COMMAND_LINE" => Some(&mut o.samtools_command_line),
             "--SAMTOOLS_VERSION" => Some(&mut o.samtools_version),
             _ => None,

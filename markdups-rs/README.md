@@ -60,8 +60,18 @@ two-step pipeline would have read), `--SAMTOOLS_SORT_COMMAND_LINE` (adds samtool
 before a sorted run is written to TMP_DIR; default 2048). Without `--SORTED_INPUT_NAME` the recorded command line
 is what ran: `SortAndMarkDuplicates --INPUT <the unsorted BAM> ...` (oncoanalyser's fork runs it so); with it,
 the two-step pipeline's `MarkDuplicates --INPUT <sorted BAM> ...`, for comparisons with samtools sort + GATK.
+`--INPUT_NAME` (the alternative to `--SORTED_INPUT_NAME`) is for an input read from a pipe: it records the name
+the input would have had as a file, so that
 
-Input: BAM (BGZF; STAR's uncompressed `--outBAMcompression 0` BAM included). SAM and CRAM are refused.
+```
+STAR ... --outSAMtype BAM Unsorted --outStd BAM_Unsorted | \
+    markdups-rs SortAndMarkDuplicates --INPUT /dev/stdin --INPUT_NAME Aligned.out.bam ...
+```
+
+writes the same files as STAR writing `Aligned.out.bam` and `--INPUT Aligned.out.bam` reading it.
+
+Input: BAM (BGZF; STAR's uncompressed `--outBAMcompression 0` BAM included), from a file or a pipe (it is read
+once, front to back). SAM and CRAM are refused.
 
 ## How it works
 
