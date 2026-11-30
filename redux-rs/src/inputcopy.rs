@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-const CHUNK: u64 = 32 << 20;
+const CHUNK: u64 = 8 << 20;
+const SEGMENT: u64 = 1 << 30;
 
 /// The copies, removed when dropped.
 pub struct InputCopies {
@@ -61,43 +62,46 @@ pub fn copy_inputs(bams: &[String], dir: &str, threads: usize) -> Result<(Vec<St
         new_bams.push(dst.to_string_lossy().to_string());
     }
     let guard = InputCopies { files: pairs.iter().map(|(_, d)| d.clone()).collect() };
-    // the pieces of all files in file order, so that the readers work through one file at a time
-    let mut pieces: Vec<(usize, u64, u64)> = Vec::new();
-    let mut srcs = Vec::new();
-    let mut dsts = Vec::new();
+    // Segments of up to 1 GB, in file order; a worker reads a segment front to back through its own handle on the
+    // source. On a bucket mount each handle is one stream, read ahead while it goes forward: handles shared between
+    // threads, or pieces taken in turn by different threads, become random reads that each wait on the network.
+    let mut segments: Vec<(usize, u64, u64)> = Vec::new();
     let mut total = 0u64;
     for (k, (s, d)) in pairs.iter().enumerate() {
-        let f = File::open(s).with_context(|| format!("cannot open {}", s.display()))?;
-        let len = f.metadata()?.len();
-        let out = File::create(d).with_context(|| format!("cannot create {}", d.display()))?;
-        out.set_len(len)?;
+        let len = std::fs::metadata(s).with_context(|| format!("cannot open {}", s.display()))?.len();
+        File::create(d).with_context(|| format!("cannot create {}", d.display()))?.set_len(len)?;
         let mut off = 0;
         while off < len {
-            let n = CHUNK.min(len - off);
-            pieces.push((k, off, n));
+            let n = SEGMENT.min(len - off);
+            segments.push((k, off, n));
             off += n;
         }
         total += len;
-        srcs.push(f);
-        dsts.push(out);
     }
     let next = AtomicUsize::new(0);
     let error: Mutex<Option<anyhow::Error>> = Mutex::new(None);
     std::thread::scope(|scope| {
-        for _ in 0..threads.max(1).min(pieces.len().max(1)) {
+        for _ in 0..threads.max(1).min(segments.len().max(1)) {
             scope.spawn(|| {
                 let mut buf = vec![0u8; CHUNK as usize];
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= pieces.len() || error.lock().unwrap().is_some() {
+                    if i >= segments.len() || error.lock().unwrap().is_some() {
                         return;
                     }
-                    let (k, off, n) = pieces[i];
-                    let b = &mut buf[..n as usize];
-                    let r = srcs[k]
-                        .read_exact_at(b, off)
-                        .with_context(|| format!("reading {}", pairs[k].0.display()))
-                        .and_then(|_| dsts[k].write_all_at(b, off).with_context(|| format!("writing {}", pairs[k].1.display())));
+                    let (k, start, n) = segments[i];
+                    let r = (|| -> Result<()> {
+                        let src = File::open(&pairs[k].0).with_context(|| format!("cannot open {}", pairs[k].0.display()))?;
+                        let dst = std::fs::OpenOptions::new().write(true).open(&pairs[k].1).with_context(|| format!("cannot open {}", pairs[k].1.display()))?;
+                        let mut off = start;
+                        while off < start + n {
+                            let len = CHUNK.min(start + n - off) as usize;
+                            src.read_exact_at(&mut buf[..len], off).with_context(|| format!("reading {}", pairs[k].0.display()))?;
+                            dst.write_all_at(&buf[..len], off).with_context(|| format!("writing {}", pairs[k].1.display()))?;
+                            off += len as u64;
+                        }
+                        Ok(())
+                    })();
                     if let Err(e) = r {
                         error.lock().unwrap().get_or_insert(e);
                         return;
