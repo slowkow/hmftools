@@ -18,7 +18,7 @@ pub const ITEMS: &[&str] = &[
     "specific_regions", "specific_chr", "log_read_ids", "perf_log_time", "specific_region_filter", "log_dup_group_size",
     "write_read_base_length", "bqr_debug_tnc", "bqr_debug_qual", "bqr_debug_position", "bqr_debug_consensus", "ref_genome_msi_file",
     "msi_min_map_quality", "msi_max_sites_per_type", "max_site_alt_contribution", "msi_model_coefficients", "msi_model_error_rates",
-    "umi_type", "umi_duplex_delim", "umi_defined_ids", "sbx_max_dup_dist", "compress_level",
+    "umi_type", "umi_duplex_delim", "umi_defined_ids", "sbx_max_dup_dist", "compress_level", "tmp_dir",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +79,11 @@ pub struct Config {
     /// within about 0.5% of Java's size (zlib level 5); 5 is about 2.5% smaller and 7% slower, 3 about 5% larger
     /// and 9% faster, 1 about 7% larger and 21% faster.
     pub compress_level: u32,
+    /// not a Java option: the folder for the temporary files (partition BAMs, the first pass's relocated and
+    /// unmapped reads), by default the output BAM's folder. The output BAM is written in order beside its final
+    /// name, so it can be on a slow or network file system (a bucket mount) while the temporary files are on a
+    /// local disk.
+    pub tmp_dir: Option<String>,
 }
 
 impl Config {
@@ -179,6 +184,13 @@ impl Config {
             sbx_max_dup_dist: args.integer("sbx_max_dup_dist", crate::sbx::DEFAULT_SBX_MAX_DUPLICATE_DISTANCE)?,
             umi,
             compress_level: args.integer("compress_level", 4)?.clamp(0, 9) as u32,
+            tmp_dir: match args.value("tmp_dir") {
+                Some(d) => {
+                    std::fs::create_dir_all(d)?;
+                    Some(if d.ends_with('/') { d.to_string() } else { format!("{d}/") })
+                }
+                None => None,
+            },
             args,
         })
     }

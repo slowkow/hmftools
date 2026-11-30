@@ -102,6 +102,10 @@ All of this section is about the port run with `-java_compat`.
   Level 4 gives a file within about 0.5% of Java's size (smaller on some inputs, larger on others);
   level 5 is about 2.5% smaller and 7% slower, level 3 about 5% larger and 9% faster, level 1 about 7%
   larger and 21% faster. Compression is about half of the CPU time.
+- **`-tmp_dir <folder>`** (not a Java option): the folder for the temporary files (the partition BAMs and the
+  first pass's relocated and unmapped reads), by default the output BAM's folder. The output BAM is written in
+  order under a temporary name beside its final name, so it can go to a network file system (a bucket mount)
+  while the temporary files stay on a local disk. The outputs are the same with and without it.
 - **`compare_bams a.bam b.bam [threads]`** as the first argument compares two BAMs record by record. It
   treats integer attributes of different widths as equal and accepts a different order of the unplaced
   reads at the end. **`diff_bams`** with the same arguments counts the differences by kind instead of

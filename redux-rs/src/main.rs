@@ -213,7 +213,10 @@ fn run_full(
         }
         f + ".bam"
     });
-    let temp_prefix = format!("{final_bam}.tmp");
+    let temp_prefix = match &config.tmp_dir {
+        Some(d) => format!("{d}{}.tmp", std::path::Path::new(&final_bam).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+        None => format!("{final_bam}.tmp"),
+    };
     let mut temp_files: Vec<String> = Vec::new();
 
     // first pass: unmap reads in the problematic regions
@@ -308,7 +311,8 @@ fn run_full(
     let cache_sync = dup::CacheSync::new(partitions.len());
     // the final BAM is written under a temporary name while the partitions run: a joiner thread appends each
     // part as soon as it and all earlier parts are complete, so little is left to copy when the last one ends
-    let final_tmp = format!("{temp_prefix}.joined");
+    // beside the final name (not in -tmp_dir), so that the rename at the end stays on one file system
+    let final_tmp = format!("{final_bam}.tmp.joined");
     let join_state = JoinState::new(partitions.len());
     let mut joined: Option<(out::RawBamOut, Vec<(String, u64)>)> = None;
     std::thread::scope(|scope| -> Result<()> {
