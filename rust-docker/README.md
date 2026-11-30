@@ -47,6 +47,19 @@ rust-docker/cloud-build-align.sh <region>-docker.pkg.dev/<project>/<repository>/
 The tag defaults to the bwa-mem3 version and the commit id (`0.18.0-<commit>`); `BWA_MEM3=<biocontainers tag>`
 picks another bwa-mem3 build.
 
+**The RNA alignment image** (`rna-align.Dockerfile`), for oncoanalyser's STAR_ALIGN_MARKDUPS
+(`--rna_star_markdups_pipe`, on in the `rust_markdups` and `rust_ports` profiles): STAR from the biocontainer that
+the pipeline's STAR_ALIGN runs (2.7.3a) and `markdups-rs`, linked statically. STAR writes its unsorted BAM to
+stdout and markdups-rs sorts it and marks duplicates from the pipe (`SortAndMarkDuplicates --INPUT /dev/stdin
+--INPUT_NAME Aligned.out.bam`), so the uncompressed BAM is never written:
+
+```bash
+rust-docker/cloud-build-rna-align.sh <region>-docker.pkg.dev/<project>/<repository>/hmftools-rust-rna-align
+```
+
+The tag defaults to the STAR version and the commit id (`2.7.3a-<commit>`); `STAR=<biocontainers tag>` picks
+another STAR build.
+
 ## Contents
 
 | Command | What it is |

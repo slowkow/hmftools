@@ -638,3 +638,34 @@ Checked on a small public BAM: the start of the HG008 normal's chr1 and its firs
 (uncompressed), the 200,000 unplaced ones included, and the same header apart from `@PG`.
 The fix is in hmf-common-rs (`sam_header`): `VN:1.6` first, then the line's other tags in their order.
 
+## 8. On a bucket mount (Google Batch, 2026-11-30)
+
+The HG008 tumor's REDUX task of oncoanalyser's run (public GIAB data: 8 lane BAMs, 104.5 GB, 1.83 billion reads,
+default mode, 16 threads) run again on n2-standard-16 VMs, the inputs read through Batch's gcsfuse mount of the
+bucket (gcsfuse 3.13.0). Minutes:
+
+| inputs | REDUX (first pass) | BAM into the bucket |
+|---|---|---|
+| the pipeline's setting: mount with a 12 GB file cache, default disk (pd-balanced) | 59.3 (29.2) | about 20 more (Nextflow moves it) |
+| the same mount, local SSD | 76.2 (34.0) | 16.0 more |
+| file cache of 500 GB, so each lane is cached whole | 24.5 (3.1) | 14.9 more |
+| file cache for the reference files only (lanes streamed) | 42.8 | |
+| lanes downloaded to the SSD first (`gcloud storage cp`, 137 s) | 22.0 (1.2) | 12.4 more |
+| `-input_copy_dir` (104.5 GB in 139 s, 752 MB/s), `-tmp_dir`, the BAM written straight into the bucket | 33.7 in all | none: it is there |
+
+- **The 12 GB cache.** gcsfuse downloads a whole file into its cache on a random read when it fits. The lane BAMs
+  (9.7-13 GB) fit one at a time, so each read into another lane fetched that lane whole again: the VM took
+  740 MB/s from the bucket for the whole first pass, about 1.4 TB for 104 GB of input, and 250 MB/s in the second.
+  The first pass is thousands of short reads into every input (the unmapping regions), so with the lanes streamed
+  instead (cache for references only) it waits on the network for each.
+- **Local inputs.** With the lanes on the local SSD (copied, or cached whole) REDUX is CPU-bound (15.8 of 16 CPUs)
+  until the last partitions.
+- **The output.** The 109 GB BAM goes into the bucket at 90-146 MB/s whichever way: gcsfuse with its default or
+  larger write blocks, or `gcloud storage cp` with composite uploads. Written straight into the bucket the upload
+  overlaps the second half of the second pass (the joiner appends a partition file once all earlier ones are
+  done); the object's crc32c equals the file written to the local disk.
+- **`-input_copy_dir`** first shared one open file per input between its threads; on gcsfuse that is one stream
+  read at scattered offsets, and the run had not finished after 100 minutes. Each worker now reads a 1 GB segment
+  front to back through its own handle.
+- **Open point.** More partitions (`-partition_ratio`) would let the joiner start sooner, and hide more of the
+  upload. The split decides the order of the unplaced reads (section 2), so that would change the output; not done.

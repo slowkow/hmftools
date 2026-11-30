@@ -226,3 +226,26 @@ STAR's cached unsorted BAM (61 GB, uncompressed as STAR writes it), on n2-standa
 - The sort phase reads STAR's BAM through the bucket mount at about 150 MB/s, the rate samtools sort read the same file
   at; that, not the sort, sets its 410 s. Reading with several handles at once (teal-rs's read-ahead) or a compressed
   STAR BAM would shorten it. The two passes are as on the sorted BAM (single-threaded record handling).
+
+### STAR piped into the one-step mode (Google Batch, 2026-11-30)
+
+oncoanalyser's STAR_ALIGN_MARKDUPS (fork, `--rna_star_markdups_pipe`): `STAR ... --outStd BAM_Unsorted |
+markdups-rs SortAndMarkDuplicates --INPUT /dev/stdin --INPUT_NAME Aligned.out.bam`, in one task on n2-standard-64
+(the RNA alignment image: the pipeline's STAR 2.7.3a biocontainer and a static markdups-rs). The same whole tumor
+RNA sample (74 M read pairs, Java mode):
+
+| | STAR_ALIGN, then SORT_MARKDUPLICATES | STAR_ALIGN_MARKDUPS |
+|---|---|---|
+| tasks | 32.8 min (14.1 of STAR; the rest moves its 61 GB uncompressed BAM) + 14.2 min | 18.3 min (16.2 running) |
+| VM hours, cost | 0.54 + 0.23, $1.96 | 0.30, $0.95 |
+| peak memory | 48.5 GB (STAR), 36.6 GB | 115.2 GB (records held in memory, no run written) |
+
+- **The pipe itself:** the earlier run's STAR BAM given through `cat | markdups-rs --INPUT /dev/stdin --INPUT_NAME
+  Aligned.out.bam` gives the BAM and index byte for byte, and the metrics but for their start time.
+- **The whole run** realigns, and STAR's unsorted order differs from run to run with 64 threads: the md.bam's
+  records equal the one-step run's in 18.1 of 19.9 million coordinate groups and are the same records in another
+  order in 1.8 million; 209 groups hold different records (duplicate flags on other reads of a group). Metrics
+  identical but the start time; ISOFOX: 25 of 39,501 genes one fragment apart, transcript data, summary and passing
+  fusions identical; CIDER, CUPPA and BamTools coverage identical. STAR's @PG line records `--outStd BAM_Unsorted`.
+- A first run in which the module did not pass `-java_compat` differed in its optical duplicates (976,529 against 974,938):
+  MD1, the corrected 16-bit cluster coordinates.
