@@ -18,7 +18,7 @@ pub const ITEMS: &[&str] = &[
     "specific_regions", "specific_chr", "log_read_ids", "perf_log_time", "specific_region_filter", "log_dup_group_size",
     "write_read_base_length", "bqr_debug_tnc", "bqr_debug_qual", "bqr_debug_position", "bqr_debug_consensus", "ref_genome_msi_file",
     "msi_min_map_quality", "msi_max_sites_per_type", "max_site_alt_contribution", "msi_model_coefficients", "msi_model_error_rates",
-    "umi_type", "umi_duplex_delim", "umi_defined_ids", "sbx_max_dup_dist", "compress_level", "tmp_dir",
+    "umi_type", "umi_duplex_delim", "umi_defined_ids", "sbx_max_dup_dist", "compress_level", "tmp_dir", "input_copy_dir",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +84,9 @@ pub struct Config {
     /// name, so it can be on a slow or network file system (a bucket mount) while the temporary files are on a
     /// local disk.
     pub tmp_dir: Option<String>,
+    /// not a Java option: a local folder into which the inputs (and their indexes) are copied, several readers per
+    /// file, before they are read; the copies are removed at the end (inputcopy.rs)
+    pub input_copy_dir: Option<String>,
 }
 
 impl Config {
@@ -191,6 +194,7 @@ impl Config {
                 }
                 None => None,
             },
+            input_copy_dir: args.value("input_copy_dir").map(str::to_string),
             args,
         })
     }

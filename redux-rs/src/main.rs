@@ -13,6 +13,7 @@ mod config;
 mod jitter;
 mod consensus;
 mod dup;
+mod inputcopy;
 mod out;
 mod partition;
 mod rec;
@@ -88,6 +89,15 @@ fn run(argv: &[String]) -> Result<()> {
     let mut config = Config::from_args(argv)?;
     log::DEBUG.store(config.log_debug, Ordering::Relaxed);
     info!("output({})", config.output_dir);
+    // -input_copy_dir: read local copies of the inputs, removed when the run ends (also on an error)
+    let _input_copies = match config.input_copy_dir.clone() {
+        Some(dir) => {
+            let (copies, guard) = inputcopy::copy_inputs(&config.bam_files, &dir, config.threads)?;
+            config.bam_files = copies;
+            Some(guard)
+        }
+        None => None,
+    };
     let genome = refgenome::RefGenome::open(&config.ref_genome_file)?;
     set_read_length(&mut config, &genome)?;
 

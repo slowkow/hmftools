@@ -106,6 +106,11 @@ All of this section is about the port run with `-java_compat`.
   first pass's relocated and unmapped reads), by default the output BAM's folder. The output BAM is written in
   order under a temporary name beside its final name, so it can go to a network file system (a bucket mount)
   while the temporary files stay on a local disk. The outputs are the same with and without it.
+- **`-input_copy_dir <folder>`** (not a Java option): the input BAMs and their indexes are copied into the folder,
+  several readers per file, before REDUX reads them, and the copies are removed at the end. For inputs on a network
+  file system: through a bucket mount each open file reads one stream at about 150 MB/s and every random read
+  waits on the network, and the first pass (the unmapping regions) is thousands of small random reads into each
+  input. The outputs are the same with and without it.
 - **`compare_bams a.bam b.bam [threads]`** as the first argument compares two BAMs record by record. It
   treats integer attributes of different widths as equal and accepts a different order of the unplaced
   reads at the end. **`diff_bams`** with the same arguments counts the differences by kind instead of

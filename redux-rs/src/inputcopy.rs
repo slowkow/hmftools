@@ -1,0 +1,121 @@
+//! `-input_copy_dir` (not a Java option): the input BAMs and their indexes are copied into a local folder before
+//! REDUX reads them, with several readers per file. For inputs on a network file system: a bucket mount (gcsfuse) reads
+//! one stream per open file at about 150 MB/s and makes each random read wait on the network, and REDUX's first pass
+//! (the unmapping regions) is thousands of small random reads into every input. Copying the 104 GB of a 1.8 billion
+//! read tumor this way takes a minute or two; the output does not change (only the paths read from).
+
+use anyhow::{Context, Result};
+use std::fs::File;
+use std::os::unix::fs::FileExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+const CHUNK: u64 = 32 << 20;
+
+/// The copies, removed when dropped.
+pub struct InputCopies {
+    files: Vec<PathBuf>,
+}
+
+impl Drop for InputCopies {
+    fn drop(&mut self) {
+        for f in &self.files {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
+/// The index htslib finds for `bam`: `<bam>.bai`, else the name with `.bam` replaced by `.bai`.
+fn index_of(bam: &str) -> Option<(PathBuf, String)> {
+    let name = Path::new(bam).file_name()?.to_string_lossy().to_string();
+    let a = PathBuf::from(format!("{bam}.bai"));
+    if a.exists() {
+        return Some((a, format!("{name}.bai")));
+    }
+    let stem = bam.strip_suffix(".bam")?;
+    let b = PathBuf::from(format!("{stem}.bai"));
+    if b.exists() {
+        return Some((b, format!("{}.bai", name.strip_suffix(".bam").unwrap_or(&name))));
+    }
+    None
+}
+
+/// Copies `bams` (and their indexes) into `dir` with `threads` readers, each reading 32 MB pieces at its own offset;
+/// returns the copies' paths in the order of `bams` and a guard that removes them.
+pub fn copy_inputs(bams: &[String], dir: &str, threads: usize) -> Result<(Vec<String>, InputCopies)> {
+    std::fs::create_dir_all(dir).with_context(|| format!("input copy folder {dir}"))?;
+    let start = std::time::Instant::now();
+    let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut new_bams = Vec::new();
+    for (i, bam) in bams.iter().enumerate() {
+        let name = Path::new(bam).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| format!("input{i}.bam"));
+        let dst = Path::new(dir).join(&name);
+        if pairs.iter().any(|(_, d)| *d == dst) {
+            anyhow::bail!("two inputs named {name}: -input_copy_dir needs distinct file names");
+        }
+        pairs.push((PathBuf::from(bam), dst.clone()));
+        if let Some((src_idx, idx_name)) = index_of(bam) {
+            pairs.push((src_idx, Path::new(dir).join(idx_name)));
+        }
+        new_bams.push(dst.to_string_lossy().to_string());
+    }
+    let guard = InputCopies { files: pairs.iter().map(|(_, d)| d.clone()).collect() };
+    // the pieces of all files in file order, so that the readers work through one file at a time
+    let mut pieces: Vec<(usize, u64, u64)> = Vec::new();
+    let mut srcs = Vec::new();
+    let mut dsts = Vec::new();
+    let mut total = 0u64;
+    for (k, (s, d)) in pairs.iter().enumerate() {
+        let f = File::open(s).with_context(|| format!("cannot open {}", s.display()))?;
+        let len = f.metadata()?.len();
+        let out = File::create(d).with_context(|| format!("cannot create {}", d.display()))?;
+        out.set_len(len)?;
+        let mut off = 0;
+        while off < len {
+            let n = CHUNK.min(len - off);
+            pieces.push((k, off, n));
+            off += n;
+        }
+        total += len;
+        srcs.push(f);
+        dsts.push(out);
+    }
+    let next = AtomicUsize::new(0);
+    let error: Mutex<Option<anyhow::Error>> = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.max(1).min(pieces.len().max(1)) {
+            scope.spawn(|| {
+                let mut buf = vec![0u8; CHUNK as usize];
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= pieces.len() || error.lock().unwrap().is_some() {
+                        return;
+                    }
+                    let (k, off, n) = pieces[i];
+                    let b = &mut buf[..n as usize];
+                    let r = srcs[k]
+                        .read_exact_at(b, off)
+                        .with_context(|| format!("reading {}", pairs[k].0.display()))
+                        .and_then(|_| dsts[k].write_all_at(b, off).with_context(|| format!("writing {}", pairs[k].1.display())));
+                    if let Err(e) = r {
+                        error.lock().unwrap().get_or_insert(e);
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    if let Some(e) = error.into_inner().unwrap() {
+        return Err(e);
+    }
+    let secs = start.elapsed().as_secs_f64();
+    crate::info!(
+        "copied {} input files ({:.1} GB) to {dir} in {:.1} s ({:.0} MB/s)",
+        pairs.len(),
+        total as f64 / 1e9,
+        secs,
+        total as f64 / 1e6 / secs.max(1e-9)
+    );
+    Ok((new_bams, guard))
+}
