@@ -602,7 +602,9 @@ impl<'c> PartitionReader<'c> {
                 ps.chimeric_reads,
                 ps.inter_partition,
                 ps.unmapped_reads,
-                hmf_common::fmt::java_fixed(process_time, 3)
+                // BT21: Java writes the partition's wall time, so the file differs from run to run; corrected 0
+                // (the total time is in the log)
+                hmf_common::fmt::java_fixed(if compat::java("BT21") { process_time } else { 0.0 }, 3)
             ))
         } else {
             None

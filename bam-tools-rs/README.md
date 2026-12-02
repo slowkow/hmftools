@@ -4,7 +4,7 @@ BamTools metrics in Rust: a port of hmftools BamTools 1.6.2 `com.hartwig.hmftool
 the BamTools command oncoanalyser runs on every tumor and normal BAM. It reads the BAM (or CRAM) once and
 writes the same files as the Java tool: coverage, flag, fragment-length and per-partition statistics,
 and the depth over the driver panel's genes and exons. With `-java_compat` the output is identical to
-Java's; by default the faults found in the Java code are corrected (../NOTES.md, BT1-BT20).
+Java's; by default the faults found in the Java code are corrected (../NOTES.md, BT1-BT21).
 
 ## Running
 

@@ -116,7 +116,7 @@ GIAB HG008, where they and every later step matched the Java run):
   2 threads, in 0.7 GB against 4.6 GB. Findings CO1-CO6.
 - **BamTools metrics** (`bam-tools-rs`): identical to Java on 19 small and option runs and on the
   whole-genome pair. 5-8 times faster (6.5 and 7.1 times on the whole-genome BAMs), in about 100 MB
-  against 2-3 GB. Findings BT1-BT20.
+  against 2-3 GB. Findings BT1-BT21.
 - **TEAL** (`teal-rs`): identical to Java on 29 cases (telbams record for record, lengths, break ends);
   the prep 8-13 times faster on BAM, TealPipelineApp 19 s against 599 s on whole-genome telbams. Java
   writes some fragments twice through a race (TE1). Findings TE1-TE11. The whole-genome prep is

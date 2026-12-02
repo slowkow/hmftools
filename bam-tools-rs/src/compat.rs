@@ -41,7 +41,7 @@ pub fn java_all() -> bool {
 }
 
 /// The number of findings in NOTES.md, BT1 to BT<FINDINGS>; raise it when a finding is added.
-pub const FINDINGS: u32 = 20;
+pub const FINDINGS: u32 = 21;
 
 /// BT1-BT<FINDINGS> of this port, and the ids of the shared hmf-common-rs code
 fn valid_id(id: &str) -> bool {

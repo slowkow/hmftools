@@ -317,6 +317,7 @@ fn run_full(
     let part_paths: Vec<String> = (0..partitions.len()).map(|i| format!("{temp_prefix}.{i}.sorted.part")).collect();
     let next = AtomicUsize::new(0);
     let worker_count = worker_limit(config.threads).min(partitions.len()).max(1);
+    info!("{} partitions (the split of {} threads), {} workers", partitions.len(), config.partition_threads, worker_count);
     let outputs: Vec<std::sync::Mutex<Option<partition::PartitionOutput>>> = (0..partitions.len()).map(|_| std::sync::Mutex::new(None)).collect();
     let cache_sync = dup::CacheSync::new(partitions.len());
     // the final BAM is written under a temporary name while the partitions run: a joiner thread appends each
@@ -551,7 +552,7 @@ impl JoinState {
 
 /// ReduxApplication.createPartitionThreads: the regions of each partition.
 pub fn create_partitions(config: &Config, genome: &refgenome::RefGenome) -> Vec<Vec<ChrBaseRegion>> {
-    let mut thread_count = config.threads;
+    let mut thread_count = config.partition_threads;
     let mut partition_thread_count = if config.write_bam && config.parallel_concat { (thread_count - 1).max(1) } else { thread_count };
     let mut partition_count = config.partition_thread_ratio * partition_thread_count;
     if thread_count > 1 && !config.specific.regions.is_empty() {

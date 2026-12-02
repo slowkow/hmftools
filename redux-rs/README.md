@@ -66,6 +66,11 @@ changes.
 - `REDUX_WORKERS=n` in the environment limits the worker threads to `n` without changing how
   `-threads` splits the genome into partitions. It is for comparing with a Java run made with more
   threads than the machine should be given.
+- `-partition_threads n` (not a Java option) splits the genome as `-threads n` would, whatever
+  `-threads` is; `-threads` then only sets the workers (at most one per partition). The output depends
+  on the split (a duplicate group cut by a partition boundary), so this keeps it the same on machines of
+  any size. oncoanalyser's own runs used 16 threads, so `-threads 48 -partition_threads 16` gives their
+  output with three times the workers; the log gives the partitions and workers.
 - `redux-rs diff_bams a.bam b.bam [threads]` counts the differences between two BAMs of the same reads
   by kind (duplicate flag, cigar, bases, qualities, attributes, records present in one only).
 

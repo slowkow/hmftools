@@ -14,7 +14,7 @@ pub const FLAGS: &[&str] = &[
 
 pub const ITEMS: &[&str] = &[
     "sample", "input_bam", "output_bam", "ref_genome", "ref_genome_version", "sequencing_type", "read_length", "read_output",
-    "unmap_regions", "bamtool", "bam_validation", "threads", "partition_ratio", "output_dir", "output_id", "log_level",
+    "unmap_regions", "bamtool", "bam_validation", "threads", "partition_threads", "partition_ratio", "output_dir", "output_id", "log_level",
     "specific_regions", "specific_chr", "log_read_ids", "perf_log_time", "specific_region_filter", "log_dup_group_size",
     "write_read_base_length", "bqr_debug_tnc", "bqr_debug_qual", "bqr_debug_position", "bqr_debug_consensus", "ref_genome_msi_file",
     "msi_min_map_quality", "msi_max_sites_per_type", "max_site_alt_contribution", "msi_model_coefficients", "msi_model_error_rates",
@@ -63,6 +63,8 @@ pub struct Config {
     pub bamtool: Option<String>,
     pub parallel_concat: bool,
     pub threads: usize,
+    /// the thread count that sets how the genome is split into partitions: `-partition_threads`, else `-threads`
+    pub partition_threads: usize,
     pub partition_thread_ratio: usize,
     pub specific: SpecificRegions,
     pub write_bam: bool,
@@ -137,6 +139,13 @@ impl Config {
         let msi_only = args.has_flag("bqr_jitter_msi_only");
         let skip_unmapping = msi_only || args.has_flag("skip_unmapping");
         let threads = args.integer("threads", 1)?.max(1) as usize;
+        // Not a Java option. The split into partitions, and with it the output (a duplicate group cut by a partition
+        // boundary), follows the thread count; this fixes the split at that of n threads, so that a run with more or
+        // fewer threads gives the same output (the workers are still -threads, at most one per partition).
+        let partition_threads = match args.integer("partition_threads", 0)? {
+            n if n >= 1 => n as usize,
+            _ => threads,
+        };
         let umi = crate::umi::UmiConfig::from_args(&args)?;
         let (umi_enabled, umi_duplex) = (umi.enabled, umi.duplex);
         let specific = SpecificRegions::from(args.value("specific_regions"), args.value("specific_chr"))?;
@@ -176,7 +185,8 @@ impl Config {
             bamtool: args.value("bamtool").map(str::to_string),
             parallel_concat: args.has_flag("parallel_concat"),
             threads,
-            partition_thread_ratio: if threads <= 1 { 1 } else { args.integer("partition_ratio", 2)? as usize },
+            partition_threads,
+            partition_thread_ratio: if partition_threads <= 1 { 1 } else { args.integer("partition_ratio", 2)? as usize },
             specific,
             write_bam: !args.has_flag("no_write_bam") && !msi_only,
             keep_interim_bams: args.has_flag("keep_interim_bams"),

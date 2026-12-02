@@ -240,3 +240,33 @@ fn test_region_partition_splits() {
     assert_eq!(79049376, region.start);
     assert_eq!(243199373, region.end);
 }
+
+// not in Java: -partition_threads fixes the split into partitions whatever the thread count
+
+fn partitions_for(extra: &[&str]) -> (crate::config::Config, Vec<Vec<ChrBaseRegion>>) {
+    let mut args: Vec<String> = ["-sample", "TEST", "-input_bam", "/redux_rs_tests/none.bam", "-ref_genome", super::util::placeholder_fasta()]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    args.extend(extra.iter().map(|s| s.to_string()));
+    let config = crate::config::Config::from_args(&args).unwrap();
+    let genome = crate::refgenome::RefGenome::open(super::util::placeholder_fasta()).unwrap();
+    let partitions = crate::create_partitions(&config, &genome);
+    (config, partitions)
+}
+
+#[test]
+fn partition_threads_sets_the_split_and_threads_the_workers() {
+    let (c16, p16) = partitions_for(&["-threads", "16"]);
+    let (c48, p48) = partitions_for(&["-threads", "48"]);
+    let (c48p16, p48p16) = partitions_for(&["-threads", "48", "-partition_threads", "16"]);
+    assert_eq!((c16.threads, c16.partition_threads), (16, 16));
+    assert_eq!((c48p16.threads, c48p16.partition_threads), (48, 16));
+    assert_eq!(c48p16.partition_thread_ratio, c16.partition_thread_ratio);
+    assert_eq!(p48p16, p16);
+    assert_ne!(p48.len(), p16.len(), "the thread count alone changes the split");
+    // one partition thread: one partition per thread, as -threads 1
+    let (c1, _) = partitions_for(&["-threads", "8", "-partition_threads", "1"]);
+    assert_eq!(c1.partition_thread_ratio, 1);
+    let _ = c48;
+}
